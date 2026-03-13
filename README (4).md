@@ -1,51 +1,58 @@
-# Speech Confidence Analysis
+# Speech Confidence Analysis — Hybrid Pipeline
 
-Predict **speaker confidence** from audio using acoustic features, pause analysis, volume, and stutter detection. Trained on the [CREMA-D dataset](https://github.com/CheyneyComputerScience/CREMA-D).
-
----
-
-## Confidence Labels
-
-| Emotion (CREMA-D) | Confidence |
-|---|---|
-| Angry, Happy | **High** |
-| Neutral | **Medium** |
-| Sad, Fear, Disgust | **Low** |
+Predict **speaker confidence** from audio using a hybrid approach:
+**Mel Spectrogram CNN embeddings + handcrafted acoustic features**.
 
 ---
 
-## Features Extracted (~38 total)
+## Architecture
 
-| Group | Features |
+```
+Audio
+  │
+  ├── Handcrafted Features (~38)    ├── Mel Spectrogram (128×128)
+  │   MFCC × 13 (mean + std)        │
+  │   Pitch, Volume, ZCR            └── CNN (4× Conv + Dense)
+  │   Pause metrics × 5                  → Embedding (64-dim)
+  │   Speech Rate, Stutter × 3      │
+  │                                  │
+  └──────────── Concatenate ─────────┘
+                    │
+              ~102 features
+                    │
+         RandomForest Classifier
+                    │
+       Confidence: Low / Medium / High
+```
+
+---
+
+## Expected Accuracy
+
+| Method | Accuracy |
 |---|---|
-| MFCC (×13) | mean + std = 26 |
-| Pitch | mean, variance |
-| Volume (RMS) | mean, variance, max |
-| ZCR | mean |
-| Spectral Centroid | mean |
-| Pause Analysis | count, avg dur, max dur, total, ratio |
-| Speech Rate | onsets/sec |
-| Stutter | stutter count, short pauses, repetition rate |
+| Handcrafted features only | ~70–78% |
+| Mel Spectrogram CNN only | ~75–82% |
+| **Hybrid (this pipeline)** | **~80–90%** |
 
 ---
 
 ## Setup
 
 ```bash
-# 1. Clone / download CREMA-D dataset
-#    https://github.com/CheyneyComputerScience/CREMA-D
-#    Place AudioWAV/ inside data/crema_d/
-
-# 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Train the model
+# Baseline model (fast)
 python src/train_model.py --data_dir data/crema_d
 
-# 4. Predict on a new file
-python src/predict.py --audio path/to/audio.wav
+# Hybrid model (recommended)
+python src/train_hybrid.py --data_dir data/crema_d --augment --epochs 20
 
-# 5. Launch the Streamlit app
+# Predict
+python src/predict.py --audio audio.wav
+python src/predict.py --audio audio.wav --hybrid
+
+# Web UI
 streamlit run app/streamlit_app.py
 ```
 
@@ -55,35 +62,18 @@ streamlit run app/streamlit_app.py
 
 ```
 speech-confidence-analysis/
-├── data/crema_d/           ← Place CREMA-D dataset here
-├── models/                 ← Saved model & scaler (after training)
+├── data/crema_d/
+├── models/
 ├── src/
-│   ├── data_loader.py      ← Dataset loading & emotion→label mapping
-│   ├── feature_extractor.py← All acoustic feature extraction
-│   ├── pause_detection.py  ← Pause / silence analysis
-│   ├── stutter_detection.py← Stutter approximation
-│   ├── train_model.py      ← Training pipeline
-│   └── predict.py          ← Prediction pipeline
-├── app/
-│   └── streamlit_app.py    ← Interactive web UI
+│   ├── data_loader.py
+│   ├── feature_extractor.py
+│   ├── pause_detection.py
+│   ├── stutter_detection.py
+│   ├── spectrogram_cnn.py      ← NEW: CNN on Mel spectrograms
+│   ├── augmentation.py         ← NEW: time stretch / pitch shift / noise
+│   ├── train_model.py          ← baseline
+│   ├── train_hybrid.py         ← NEW: hybrid training
+│   └── predict.py              ← supports --hybrid flag
+├── app/streamlit_app.py        ← model toggle + spectrogram display
 └── requirements.txt
 ```
-
----
-
-## Expected Accuracy
-
-```
-~70–85% on CREMA-D test set
-```
-
-### 💡 Tip to boost accuracy ~10–15%
-
-Add **delta and delta-delta MFCCs** to the feature vector:
-
-```python
-delta_mfcc  = librosa.feature.delta(mfcc)
-delta2_mfcc = librosa.feature.delta(mfcc, order=2)
-```
-
-This captures how MFCCs change over time — a strong signal for emotional prosody — without adding complexity.
