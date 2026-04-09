@@ -61,9 +61,23 @@ def confidence_color(level):
 
 st.title("🎙️ Speech Confidence Analyzer")
 st.markdown(
-    "Upload a **.wav** audio file to predict the speaker's **confidence level** "
+    "Upload a **.wav** audio file or record via microphone to predict the speaker's **confidence level** "
     "along with pause, volume, stutter analysis, and Mel spectrogram visualization."
 )
+
+# Input method selection
+input_method = st.radio(
+    "Choose input method:",
+    ["Upload WAV file", "Record via microphone"],
+    horizontal=True
+)
+
+if input_method == "Upload WAV file":
+    uploaded_file = st.file_uploader("Choose a WAV file", type=["wav"])
+    audio_file = uploaded_file
+elif input_method == "Record via microphone":
+    recorded_audio = st.audio_input("Record your speech (click to start recording)")
+    audio_file = recorded_audio
 
 # Sidebar — model selection
 with st.sidebar:
@@ -84,11 +98,9 @@ with st.sidebar:
         )
         st.warning(f"⚠️ Model not found.\n\nRun:\n```\n{cmd}\n```")
 
-uploaded_file = st.file_uploader("Choose a WAV file", type=["wav"])
-
-if uploaded_file and model_exists(use_hybrid):
+if audio_file and model_exists(use_hybrid):
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-        tmp.write(uploaded_file.read())
+        tmp.write(audio_file.read())
         tmp_path = tmp.name
 
     with st.spinner("Analyzing audio …"):
@@ -143,5 +155,5 @@ if uploaded_file and model_exists(use_hybrid):
         finally:
             os.unlink(tmp_path)
 
-elif uploaded_file and not model_exists(use_hybrid):
+elif audio_file and not model_exists(use_hybrid):
     st.info("Please train the selected model first. See sidebar for instructions.")
