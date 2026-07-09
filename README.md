@@ -10,7 +10,7 @@ Predict **speaker confidence** from audio using a hybrid approach:
 ```
 Audio
   │
-  ├── Handcrafted Features (~38)    ├── Mel Spectrogram (128×128)
+  ├── Handcrafted Features (~42)    ├── Mel Spectrogram (128×128)
   │   MFCC × 13 (mean + std)        │
   │   Pitch, Volume, ZCR            └── CNN (4× Conv + Dense)
   │   Pause metrics × 5                  → Embedding (64-dim)
@@ -18,9 +18,9 @@ Audio
   │                                  │
   └──────────── Concatenate ─────────┘
                     │
-              ~102 features
+              ~106 features
                     │
-         RandomForest Classifier
+         RandomForest / XGBoost Classifier
                     │
        Confidence: Low / Medium / High
 ```
